@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Treadmill timers</title>
+<meta name="description" content="A full-screen treadmill interval timer for a tablet. Pick a week and a day, press start, and each step fills the screen in its own colour with a large countdown, a spoken cue and a beep. Five weeks of walking and interval sessions. Also known as an interval timer, workout timer or run-walk timer.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;700;900&display=swap">
+<style>
+:root{color-scheme:light;--f:#cfd6dd;--k:#10181f}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--f);color:var(--k);font:500 17px/1.4 Figtree,system-ui,sans-serif;overflow:hidden;transition:background .25s}
+#app{height:100%;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto auto}
+nav{display:flex;gap:8px;padding:12px 16px 0;align-items:center;flex-wrap:wrap}
+nav h1{font-size:17px;font-weight:700;margin:0 auto 0 0}
+button,select{font:700 16px Figtree,system-ui,sans-serif;color:var(--k);background:#ffffff80;border:0;border-radius:12px;min-height:44px;padding:0 14px;cursor:pointer}
+button:focus-visible,select:focus-visible{outline:3px solid var(--k);outline-offset:2px}
+#bar{display:flex;gap:3px;height:16px;margin:14px 16px 0}
+#bar i{background:#ffffff70;border-radius:4px;overflow:hidden;display:block}
+#bar b{display:block;height:100%;width:0;background:var(--k)}
+main{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 16px;overflow:hidden}
+#step{font-weight:900;font-size:clamp(30px,min(7.5vw,11vh),104px);line-height:1.05;text-wrap:balance}
+#clock{font-weight:900;font-size:clamp(110px,min(37vw,46vh),520px);line-height:.95;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+#round,#next{font-weight:700;font-size:clamp(18px,3vw,34px)}
+#next{padding:0 16px 10px;text-align:center;min-height:1.6em}
+footer{display:flex;gap:10px;justify-content:center;padding:0 16px max(18px,env(safe-area-inset-bottom))}
+footer button{min-height:64px;font-size:19px;flex:0 1 150px}
+#go{background:var(--k);color:#fff;flex:1 1 260px;max-width:420px;font-size:26px}
+@media(max-width:480px){footer{gap:6px}footer button{padding:0 6px;font-size:16px}#go{flex:1 1 110px}}
+@media(max-height:480px){footer button{min-height:46px}#clock{font-size:38vh}}
+@media(prefers-reduced-motion:reduce){body{transition:none}}
+</style></head><body>
+<div id="app">
+<nav><h1>Treadmill timers</h1>
+<select id="week" aria-label="Week"></select><select id="day" aria-label="Day"></select>
+<button id="voice" aria-pressed="true">Voice on</button><button id="full">Full screen</button></nav>
+<div id="bar" aria-hidden="true"></div>
+<main><div id="round"></div><div id="step" aria-live="polite"></div><div id="clock" role="timer"></div></main>
+<div id="next"></div>
+<footer><button id="back">Back</button><button id="go">Start</button><button id="skip">Skip</button><button id="reset">Restart</button></footer>
+</div>
+<script>{
+const $=i=>document.getElementById(i);
+const C={get:'#cfd6dd',easy:'#7fd88f',brisk:'#ff9d3c',free:'#74bdf5',rail:'#cfd6dd',done:'#ffe066'};
+const get=['Get on, start walking',15,'get'],on=['Walk, hands on the bar',60,'easy'],free=['No hands: walk or easy run',60,'free'],freeWalk=['Walk, no hands',60,'free'];
+const easy=s=>['Easy walk',s,'easy'],brisk=['Brisk walk',60,'brisk'],rail=['Stand on the side rails',60,'rail'];
+const rep=(n,...s)=>Array.from({length:n},(_,i)=>s.map(x=>[...x,i+1,n])).flat();
+const same=(a,b,c,d,e)=>({mon:a,tue:b,wed:c,thu:d,fri:e});
+const b3=[get,...rep(3,easy(180),rail)],a5=[get,...rep(2,easy(300),rail)],t10=[get,easy(600)],d3=[get,...rep(2,easy(180),rail)];
+const P={
+a1:same([get,...rep(4,on,free)],[get,...rep(8,on,free)],[get,...rep(4,on,free)],[get,...rep(10,on,freeWalk)],[get,...rep(5,on,free)]),
+b1:same(b3,[get,easy(120),...rep(6,brisk,easy(120))],b3,[get,...rep(7,easy(180),rail)],[get,...rep(4,easy(180),rail)]),
+a2:same(a5,[get,easy(120),...rep(8,brisk,easy(90))],a5,[get,...rep(5,easy(300),rail)],a5),
+b2:same(t10,[get,easy(180),...rep(8,brisk,easy(60)),easy(180)],t10,[get,...rep(3,easy(540),rail)],t10),
+deload:same(d3,[get,...rep(4,brisk,easy(120))],d3,[get,...rep(4,easy(240),rail)],d3)};
+const W={a1:'Week A1',b1:'Week B1',a2:'Week A2',b2:'Week B2',deload:'Deload'},D={mon:'Monday',tue:'Tuesday: intervals',wed:'Wednesday',thu:'Thursday: zone 2',fri:'Friday'};
+const opt=o=>Object.entries(o).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
+$('week').innerHTML=opt(W);$('day').innerHTML=opt(D);
+let S=[],i=0,left=0,end=0,run=false,done=false,voice=true,said=null,ac=null,lock=null;
+const mmss=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+const say=t=>{if(!voice||!window.speechSynthesis)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='en-GB';u.rate=.95;speechSynthesis.speak(u)}catch(e){}};
+const beep=(f,d)=>{if(!ac)return;try{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.setValueAtTime(.35,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}};
+const awake=async()=>{try{if(run&&!lock){lock=await navigator.wakeLock.request('screen');lock.addEventListener('release',()=>lock=null)}else if(!run&&lock){await lock.release()}}catch(e){}};
+function draw(){
+ const s=S[i],sec=Math.max(0,Math.ceil(left/1000));
+ document.body.style.setProperty('--f',done?C.done:C[s[2]]);
+ $('step').textContent=done?'Finished. Slow right down, then step off':s[0];
+ $('clock').textContent=done?'Done':mmss(sec);
+ const rest=S.slice(i+1).reduce((a,x)=>a+x[1],0)+sec;
+ $('round').textContent=done?'':(s[3]?`Round ${s[3]} of ${s[4]}  ·  `:'')+mmss(rest)+' left';
+ $('next').textContent=done?'':S[i+1]?`Next: ${S[i+1][0]}, ${mmss(S[i+1][1])}`:'Last one';
+ $('go').textContent=done?'Go again':run?'Pause':i||left<S[0][1]*1000?'Carry on':'Start';
+ [...$('bar').children].forEach((e,n)=>e.firstChild.style.width=(done||n<i?100:n>i?0:100-left/s[1]/10)+'%');
+}
+function set(n){i=n;left=S[i][1]*1000;end=Date.now()+left;said=null}
+function load(){
+ const [w,d]=location.hash.slice(1).split('-');
+ $('week').value=P[w]?w:'a1';$('day').value=D[d]?d:'mon';
+ S=P[$('week').value][$('day').value];run=false;done=false;awake();
+ $('bar').innerHTML=S.map(s=>`<i style="flex:${s[1]} 0 0"><b></b></i>`).join('');set(0);draw();
+}
+function tick(){
+ if(!run)return;
+ left=end-Date.now();
+ while(left<=0){
+  if(i===S.length-1){run=false;done=true;left=0;beep(880,.9);say('Finished. Slow right down, then step onto the side rails.');awake();draw();return}
+  const over=left;i++;left=S[i][1]*1000+over;end=Date.now()+left;said=null;
+  if(left>0){beep(990,.5);say(S[i][0])}
+ }
+ const sec=Math.ceil(left/1000);
+ if(sec!==said){said=sec;if(sec===10&&S[i][1]>20)say(S[i+1]?'Ten seconds. Next, '+S[i+1][0]:'Ten seconds left');if(sec<=3)beep(620,.15)}
+ draw();
+}
+$('go').onclick=()=>{
+ if(done){load()}
+ try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}
+ run=!run;if(run){end=Date.now()+left;if(left===S[i][1]*1000){beep(990,.4);say(S[i][0])}}else if(window.speechSynthesis)speechSynthesis.cancel();
+ awake();draw()};
+const jump=n=>{done=false;set(Math.max(0,Math.min(S.length-1,n)));if(run)say(S[i][0]);draw()};
+$('skip').onclick=()=>jump(i+1);
+$('back').onclick=()=>jump(S[i][1]*1000-left>3000||done?i:i-1);
+$('reset').onclick=load;
+$('voice').onclick=()=>{voice=!voice;$('voice').textContent=voice?'Voice on':'Voice off';$('voice').setAttribute('aria-pressed',voice);if(!voice&&window.speechSynthesis)speechSynthesis.cancel()};
+$('full').onclick=()=>{const e=document.documentElement;try{const r=document.fullscreenElement?document.exitFullscreen():(e.requestFullscreen||e.webkitRequestFullscreen).call(e);r&&r.catch&&r.catch(()=>{$('full').hidden=true})}catch(x){$('full').hidden=true}};
+$('week').onchange=$('day').onchange=()=>{location.hash=$('week').value+'-'+$('day').value};
+addEventListener('hashchange',load);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){awake();tick()}});
+addEventListener('keydown',e=>{if(e.code==='Space'&&e.target.tagName!=='BUTTON'&&e.target.tagName!=='SELECT'){e.preventDefault();$('go').click()}});
+setInterval(tick,200);load();
+
+}</script></body></html>
