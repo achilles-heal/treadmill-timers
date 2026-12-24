@@ -43,15 +43,15 @@ const C={get:'#cfd6dd',easy:'#7fd88f',brisk:'#ff9d3c',free:'#74bdf5',rail:'#cfd6
 const get=['Get on, start walking',15,'get'],on=['Walk, hands on the bar',60,'easy'],free=['No hands: walk or easy run',60,'free'],freeWalk=['Walk, no hands',60,'free'];
 const easy=s=>['Easy walk',s,'easy'],brisk=['Brisk walk',60,'brisk'],rail=['Stand on the side rails',60,'rail'];
 const rep=(n,...s)=>Array.from({length:n},(_,i)=>s.map(x=>[...x,i+1,n])).flat();
-const same=(a,b,c,d,e)=>({mon:a,tue:b,wed:c,thu:d,fri:e});
+const same=(a,b,d,e)=>({mon:a,tue:b,thu:d,fri:e});
 const b3=[get,...rep(3,easy(180),rail)],a5=[get,...rep(2,easy(300),rail)],t10=[get,easy(600)],d3=[get,...rep(2,easy(180),rail)];
 const P={
-a1:same([get,...rep(4,on,free)],[get,...rep(8,on,free)],[get,...rep(4,on,free)],[get,...rep(10,on,freeWalk)],[get,...rep(5,on,free)]),
-b1:same(b3,[get,easy(120),...rep(6,brisk,easy(120))],b3,[get,...rep(7,easy(180),rail)],[get,...rep(4,easy(180),rail)]),
-a2:same(a5,[get,easy(120),...rep(8,brisk,easy(90))],a5,[get,...rep(5,easy(300),rail)],a5),
-b2:same(t10,[get,easy(180),...rep(8,brisk,easy(60)),easy(180)],t10,[get,...rep(3,easy(540),rail)],t10),
-deload:same(d3,[get,...rep(4,brisk,easy(120))],d3,[get,...rep(4,easy(240),rail)],d3)};
-const W={a1:'Week A1',b1:'Week B1',a2:'Week A2',b2:'Week B2',deload:'Deload'},D={mon:'Monday',tue:'Tuesday: intervals',wed:'Wednesday',thu:'Thursday: zone 2',fri:'Friday'};
+a1:same([get,...rep(4,on,free)],[get,...rep(8,on,free)],[get,...rep(10,on,freeWalk)],[get,...rep(5,on,free)]),
+b1:same(b3,[get,easy(120),...rep(6,brisk,easy(120))],[get,...rep(7,easy(180),rail)],[get,...rep(4,easy(180),rail)]),
+a2:same(a5,[get,easy(120),...rep(8,brisk,easy(90))],[get,...rep(5,easy(300),rail)],a5),
+b2:same(t10,[get,easy(180),...rep(8,brisk,easy(60)),easy(180)],[get,...rep(3,easy(540),rail)],t10),
+deload:same(d3,[get,...rep(4,brisk,easy(120))],[get,...rep(4,easy(240),rail)],d3)};
+const W={a1:'Week A1',b1:'Week B1',a2:'Week A2',b2:'Week B2',deload:'Deload'},D={mon:'Monday',tue:'Tuesday: intervals',thu:'Thursday: zone 2',fri:'Friday'};
 const opt=o=>Object.entries(o).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
 $('week').innerHTML=opt(W);$('day').innerHTML=opt(D);
 let S=[],i=0,left=0,end=0,run=false,done=false,voice=true,said=null,ac=null,lock=null;
